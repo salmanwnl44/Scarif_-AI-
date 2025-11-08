@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SQL AI Assistant - Natural Language to SQL</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <h1>🤖 SQL AI Assistant</h1>
+            <p class="subtitle">Convert natural language to SQL and execute queries</p>
+            
+            <!-- Database Selector -->
+            <div class="db-selector">
+                <label for="dbSelect">📁 Database:</label>
+                <select id="dbSelect" class="db-select">
+                    <option value="{{ db_path }}">{{ db_path }}</option>
+                </select>
+                <button id="refreshDbBtn" class="btn-icon" title="Refresh database list">🔄</button>
+                <button id="browseDbBtn" class="btn-icon" title="Browse databases">📂</button>
+            </div>
+            <!-- Provider / Model Selector -->
+            <div class="provider-selector">
+                <label for="providerSelect">🧠 Provider:</label>
+                <select id="providerSelect" class="provider-select">
+                    <option value="genai" {% if provider == 'genai' %}selected{% endif %}>GenAI</option>
+                    <option value="groq" {% if provider == 'groq' %}selected{% endif %}>Groq AI</option>
+                </select>
+
+                <label for="modelSelect">🤖 Model:</label>
+                <select id="modelSelect" class="model-select">
+                    <option value="{{ model }}">{{ model }}</option>
+                </select>
+                <button id="applyModelBtn" class="btn-small">Apply</button>
+            </div>
+            
+            <div class="config-info">
+                <span class="badge" id="currentDbBadge">📊 DB: {{ db_path }}</span>
+                <span class="badge">🤖 Model: {{ model }}</span>
+                <span class="badge {% if use_context %}badge-success{% else %}badge-warning{% endif %}">
+                    🔍 Context: {% if use_context %}Enabled{% else %}Disabled{% endif %}
+                </span>
+                <span class="badge {% if test_mode %}badge-warning{% else %}badge-success{% endif %}">
+                    {% if test_mode %}🧪 Test Mode{% else %}✅ API Active{% endif %}
+                </span>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Left Panel: Input -->
+            <div class="panel panel-left">
+                <h2>💬 Natural Language Query</h2>
+                
+                <!-- Query Input -->
+                <div class="input-section">
+                    <textarea 
+                        id="queryInput" 
+                        placeholder="Enter your question in plain English, e.g., 'Show all users with their email addresses'"
+                        rows="4"
+                    ></textarea>
+                    
+                    <div class="button-group">
+                        <button id="generateBtn" class="btn btn-primary">
+                            ✨ Generate SQL
+                        </button>
+                        <button id="executeBtn" class="btn btn-success" disabled>
+                            ▶️ Execute SQL
+                        </button>
+                        <button id="clearBtn" class="btn btn-secondary">
+                            🗑️ Clear
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Example Queries -->
+                <div class="examples-section">
+                    <h3>💡 Example Queries <span class="expand-icon" id="examplesToggle">▼</span></h3>
+                    <div id="examplesContent" class="examples-content">
+                        <p class="loading">Loading examples...</p>
+                    </div>
+                </div>
+
+                <!-- Database Info -->
+                <div class="db-info-section">
+                    <h3>📊 Database Info <span class="expand-icon" id="dbInfoToggle">▼</span></h3>
+                    <div id="dbInfoContent" class="db-info-content">
+                        <p class="loading">Loading database info...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel: Output -->
+            <div class="panel panel-right">
+                <h2>📝 Generated SQL & Results</h2>
+                
+                <!-- Context Info (if enabled) -->
+                <div id="contextInfo" class="context-info" style="display: none;"></div>
+
+                <!-- Generated SQL -->
+                <div class="sql-output-section">
+                    <h3>SQL Query</h3>
+                    <div id="sqlOutput" class="sql-output">
+                        <p class="placeholder">Generated SQL will appear here...</p>
+                    </div>
+                    <button id="copySqlBtn" class="btn btn-small" style="display: none;">
+                        📋 Copy SQL
+                    </button>
+                </div>
+
+                <!-- Execution Results -->
+                <div id="resultsSection" class="results-section" style="display: none;">
+                    <h3>Execution Results</h3>
+                    <div id="resultsOutput" class="results-output"></div>
+                </div>
+
+                <!-- Error Display -->
+                <div id="errorSection" class="error-section" style="display: none;">
+                    <h3>❌ Error</h3>
+                    <div id="errorOutput" class="error-output"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="loading-overlay" style="display: none;">
+        <div class="spinner"></div>
+        <p class="loading-text">Processing your request...</p>
+    </div>
+
+    <!-- Database Browser Modal -->
+    <div id="dbBrowserModal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>📂 Database Browser</h2>
+                <button class="close-btn" onclick="closeBrowserModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="file-explorer">
+                    <div class="explorer-header">
+                        <div class="current-path" id="currentPath">db/</div>
+                        <button onclick="refreshDatabaseList()" class="btn-small">🔄 Refresh</button>
+                        <label style="margin-left:10px; font-weight:normal;">
+                            <input type="checkbox" id="simulateModeCheckbox"> Simulate (no DBs opened)
+                        </label>
+                    </div>
+                    <div class="file-list" id="fileList">
+                        <div class="loading">Loading databases...</div>
+                    </div>
+                </div>
+                <div class="database-preview" id="databasePreview">
+                    <h3>Database Preview</h3>
+                    <div id="previewContent" class="preview-content">
+                        <p class="text-muted">Select a database file to preview</p>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button onclick="closeBrowserModal()" class="btn btn-secondary">Cancel</button>
+                <button onclick="selectDatabase()" class="btn btn-primary" id="selectDbBtn" disabled>Select Database</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Socket.IO Client -->
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <script src="{{ url_for('static', filename='script_websocket.js') }}"></script>
+</body>
+</html>
