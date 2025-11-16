@@ -1,0 +1,137 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scarif - AI Database Editor</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="bg-dark-custom">
+    <div class="container-fluid h-100 p-0">
+        <div class="top-bar d-flex align-items-center justify-content-between px-3 py-2">
+            <div class="d-flex align-items-center gap-3">
+                <h5 class="mb-0 text-light">🏝️ Scarif - AI Database Editor</h5>
+                <span class="text-muted small">{{ db_path }}</span>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <button class="btn btn-sm btn-outline-info" id="hideSchemaBtn">Hide Schema</button>
+                <button class="btn btn-sm btn-outline-info" id="hideAssistantBtn">Hide AI Assistant</button>
+            </div>
+        </div>
+
+        <div class="main-layout">
+            <div class="left-panel" id="leftPanel">
+                <div class="panel-header d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0 text-light">Connections</h6>
+                    <button class="btn btn-sm btn-primary px-2 py-0" id="addConnBtn">+ Add</button>
+                </div>
+                <div class="panel-body">
+                    <div id="connectionsList" class="text-muted small py-3 text-center">No connections yet</div>
+                </div>
+                <div class="panel-header mt-3">
+                    <h6 class="mb-0 text-light">Database Files</h6>
+                </div>
+                <div class="panel-body">
+                    <div id="dbFilesList" class="db-files-list">
+                        <div class="text-muted small py-3 text-center">Loading databases...</div>
+                    </div>
+                    <button class="btn btn-sm btn-outline-secondary w-100 mt-2" id="loadDbBtn">
+                        <span>📂</span> Load DB File
+                    </button>
+                </div>
+                <div class="panel-header mt-3">
+                    <h6 class="mb-0 text-light">Schema</h6>
+                </div>
+                <div class="panel-body">
+                    <div id="schemaList" class="text-muted small py-3 text-center">Select a database</div>
+                </div>
+            </div>
+
+            <div class="center-panel">
+                <div class="editor-card">
+                    <div class="card-header-custom d-flex justify-content-between align-items-center">
+                        <div><span class="text-muted small">No active connection</span></div>
+                        <div class="btn-group btn-group-sm">
+                            <button id="executeBtn" class="btn btn-sm btn-primary">Execute Query (F5)</button>
+                            <button id="clearBtn" class="btn btn-sm btn-secondary">Clear</button>
+                        </div>
+                    </div>
+                    <textarea id="sqlEditor" class="sql-editor" placeholder="Enter your SQL query here..." spellcheck="false"></textarea>
+                </div>
+                <div class="results-card">
+                    <div class="card-header-custom d-flex justify-content-between align-items-center">
+                        <span class="text-light">Results</span>
+                        <span id="rowCount" class="text-muted small">0 rows</span>
+                    </div>
+                    <div id="resultsPanel" class="results-body">
+                        <div class="text-muted text-center py-5">Execute a query to see results</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="right-panel" id="rightPanel">
+                <div class="panel-header d-flex justify-content-between align-items-center">
+                    <div class="d-flex align-items-center gap-2">
+                        <span></span>
+                        <h6 class="mb-0 text-light">AI Assistant</h6>
+                    </div>
+                </div>
+                <div class="assistant-body">
+                    <div id="assistantPane" class="chat-messages">
+                        <div class="welcome-message text-muted small">Ask me anything about your database or SQL queries!</div>
+                    </div>
+                </div>
+                <div class="assistant-footer">
+                    <div class="mb-2">
+                        <label class="form-label text-muted small mb-1">AI Provider</label>
+                        <select id="providerSelect" class="form-select form-select-sm bg-dark text-light border-secondary">
+                            <option value="gemini">Google Gemini</option>
+                            <option value="groq">Groq (Ultra-Fast)</option>
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label text-muted small mb-1">
+                            Model
+                            <span class="text-muted" style="font-size: 10px;">• Production models recommended</span>
+                        </label>
+                        <select id="modelSelect" class="form-select form-select-sm bg-dark text-light border-secondary">
+                            <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                        </select>
+                    </div>
+                    <div class="input-group input-group-sm">
+                        <input id="assistantInput" type="text" class="form-control bg-dark text-light border-secondary" placeholder="Ask AI for help...">
+                        <button id="assistantSend" class="btn btn-primary">Send</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="loadingOverlay" class="loading-overlay" style="display: none;">
+        <div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div>
+        <p class="text-light mt-2">Processing...</p>
+    </div>
+
+    <!-- Context Menu for DB Files -->
+    <div id="dbContextMenu" class="context-menu" style="display: none;">
+        <div class="context-menu-item" id="contextLoadDb">
+            <span>📂</span> Load Database
+        </div>
+        <div class="context-menu-item" id="contextUnloadDb">
+            <span>❌</span> Unload Database
+        </div>
+        <div class="context-menu-item" id="contextRefreshDb">
+            <span>🔄</span> Refresh Schema
+        </div>
+    </div>
+
+    <!-- File Input for loading DB -->
+    <input type="file" id="dbFileInput" accept=".db,.sqlite,.sqlite3" style="display: none;" multiple>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+    <script src="{{ url_for('static', filename='script_websocket.js') }}"></script>
+</body>
+</html>

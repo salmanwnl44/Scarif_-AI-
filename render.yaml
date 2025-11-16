@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: scarif-ai-database-editor
+    env: python
+    rootDir: .
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn -k gevent -w 1 --bind 0.0.0.0:$PORT app:app
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.10.11
+      - key: GENAI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: AI_PROVIDER
+        value: groq
+      - key: GENAI_MODEL
+        value: gemini-2.5-flash
+      - key: GROQ_MODEL
+        value: llama-3.3-70b-versatile
+      - key: SQL_WORD_LIMIT
+        value: 100
+      - key: USE_CONTEXT_RETRIEVAL
+        value: true
+      - key: DATABASE_PATH
+        value: db/example.db
+      - key: FLASK_SECRET_KEY
+        generateValue: true
